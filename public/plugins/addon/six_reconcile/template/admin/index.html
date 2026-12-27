@@ -1,0 +1,97 @@
+<div id="content" class="sr-page" v-cloak>
+  <com-config>
+    <t-card class="list-card-container">
+      <div class="sr-tools">
+        <strong class="sr-title">上下游对账</strong>
+        <span class="sr-muted">订单创建日期</span>
+        <input type="date" aria-label="开始日期" v-model="start" :disabled="busy">
+        至
+        <input type="date" aria-label="结束日期" v-model="end" :disabled="busy">
+        <t-button :loading="busy" @click="load">查询</t-button>
+        <t-button variant="outline" @click="guide=true">导入说明</t-button>
+      </div>
+      <div v-if="error" class="sr-error" role="alert">{{error}}</div>
+      <div v-if="changed" class="sr-note" role="status">日期已更改，请点击查询。切换账期后需重新导入账单。</div>
+      <template v-if="ready && !changed">
+        <div class="sr-tools sr-summary">
+          <div v-for="s in levels" :key="s.id">
+            <button :class="['sr-stat',s.id,{chosen:level===s.id}]" @click="select(s.id)">
+              {{s.title}} <strong>{{counts[s.id]}}</strong>
+            </button>
+          </div>
+          <div class="sr-muted">{{bills ? '已导入 '+bills.length+' 行账单' : '仅本站记录，尚未核对实扣'}} · {{report.time}}</div>
+        </div>
+        <div class="sr-tools">
+          <t-select v-model="supplier" style="width:160px" @change="page=1">
+            <t-option value="" label="全部供应商"></t-option>
+            <t-option v-for="s in suppliers" :key="s.id" :value="s.id" :label="s.label"></t-option>
+          </t-select>
+          <t-input v-model="query" clearable placeholder="单号、实例 ID 或差异原因" style="width:230px" @change="page=1"></t-input>
+          <div class="sr-spacer"></div>
+          <t-button variant="outline" @click="sample">下载账单模板</t-button>
+          <t-button @click="$refs.file.click()" :disabled="busy">导入账单</t-button>
+          <input hidden type="file" accept=".csv" ref="file" @change="upload">
+          <t-button variant="outline" :disabled="busy" v-if="bills" @click="reset">移除账单</t-button>
+          <t-button theme="default" :disabled="busy || !filtered.length" @click="exportRows">导出筛选结果</t-button>
+        </div>
+        <label v-if="bills" class="sr-scope"><input type="checkbox" v-model="onlyImported" :disabled="busy" @change="scope"> 仅核对已导入的供应商<span class="sr-muted">其他供应商仍检查本站异常。整期账单已收齐时取消勾选，可查整家漏单。</span></label>
+        <div class="sr-muted sr-note">当前账期 {{report.start}} 至 {{report.end}} · {{report.currency || '币种待核'}} · 差额 = 上游净实扣 − 参考净成本。正数高于参考值，负数低于参考值。分摊不明时不算差额，请先查流水。</div>
+        <div class="sr-scroll sr-muted" v-if="visible.length">左右滑动表格可查看核对结果和明细。</div>
+        <t-table row-key="key" :columns="columns" :data="visible" :loading="busy" hover size="medium" :empty="empty">
+          <template #order="{row}"><b>{{row.oid ? '#'+row.oid : '仅账单'}}</b><div class="sr-muted">{{row.hid ? '实例 '+row.hid : '未配对'}}</div></template>
+          <template #vendor="{row}">{{row.supplier || '供应商 '+row.sid}}<div class="sr-muted">{{row.remote || (row.invoice ? '账单 '+row.invoice : '无上游单号')}}</div></template>
+          <template #status="{row}">{{label(row.payment)}}<div class="sr-muted">{{label(row.state)}}</div></template>
+          <template #cost="{row}">{{row.expected || '—'}}<div class="sr-muted">{{row.b ? row.b.actual+' '+row.b.currency : '—'}}</div></template>
+          <template #gap="{row}"><span :class="{'sr-red':row.diff && row.diff!=='0.00'}">{{row.diff || '—'}}</span></template>
+          <template #reason="{row}"><t-tag :theme="theme(row)" variant="light">{{row.reasons[0] || '已核对'}}</t-tag><span class="sr-muted" v-if="row.reasons.length>1"> +{{row.reasons.length-1}}</span></template>
+          <template #action="{row}"><t-button variant="text" theme="primary" @click="detail=row">查看</t-button></template>
+        </t-table>
+        <div class="bottom-box"><com-pagination v-if="filtered.length" :total="filtered.length" :page="page" :limit="limit" @page-change="paginate"></com-pagination></div>
+      </template>
+      <t-dialog :visible="guide" header="如何核对供应商账单" width="620px" :footer="false" @close="guide=false">
+        <div class="sr-help">
+          <p>1. 按本站订单创建日查询，最长 31 天。下载模板会预填整个账期的编号，跨月扣款要按对应订单归入同一批。请删除没有流水的空行。</p>
+          <p>2. 每个实例每笔采购填一行。保留供应商 ID，填上游订单号或账单号。缺号时同时填本地订单号和实例 ID。编号列请设为文本，避免长单号失真。</p>
+          <p>3. 币种用 CNY 等大写代码。填写扣款减退款后的实扣金额，状态填已扣款、未扣款、已退款或部分退款。已退款和未扣款填 0。核日期时填写上游实例 ID 和当前到期日（YYYY-MM-DD）。</p>
+          <p>4. 保存为 UTF-8 CSV，最多 2 MB、10000 行。导入成功会替换上一份，文件仅在本页处理。多家合并核对时请放在同一份文件里。切换账期会清除账单。同账期再查询可复核更新。</p>
+          <p>系统按同币种、已完成且有上游单号的采购记录计算参考成本。双方全退按零核对。部分退款、单边退款、仅本地编号配对、实例映射不全、多笔采购或币种不明时不计算差额。插件不会调账、补单或发起退款。</p>
+        </div>
+      </t-dialog>
+      <t-dialog :visible="!!detail" header="核对明细" width="630px" :footer="false" @close="detail=null">
+        <div v-if="detail" class="sr-help">
+          <t-tag :theme="theme(detail)" variant="light">{{detail.reasons.join(' · ') || '已核对'}}</t-tag>
+          <dl class="sr-grid"><template v-for="field in fields">
+            <dt :key="'k'+field[0]">{{field[0]}}</dt><dd :key="'v'+field[0]">{{field[1] || '—'}}</dd>
+          </template></dl>
+          <div class="sr-note">{{suggestion}}</div>
+        </div>
+      </t-dialog>
+    </t-card>
+  </com-config>
+</div>
+<style>
+.sr-page .sr-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.sr-page .sr-tools:first-child{padding-top:18px}
+.sr-page .sr-title{font-size:18px;margin-right:16px}
+.sr-page input[type=date]{font:inherit;color:inherit;background:transparent;padding:4px 9px;border:1px solid var(--td-component-border,#dcdcdc);border-radius:4px}
+.sr-page .sr-scope{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0}
+.sr-page .sr-spacer{flex:1}
+.sr-page .sr-muted,.sr-page dt{color:var(--td-text-color-secondary,#666);font-size:13px;overflow-wrap:anywhere}
+.sr-page .sr-summary{border-bottom:1px solid var(--td-component-stroke,#eee);gap:20px}
+.sr-page .sr-summary .sr-muted{margin-left:auto}
+.sr-page .sr-stat{border:none;background:none;color:inherit;font:inherit;cursor:pointer;padding:8px 0 14px;border-bottom:3px solid transparent}
+.sr-page .sr-stat.chosen{border-color:var(--td-brand-color,#0052d9);color:var(--td-brand-color,#0052d9)}
+.sr-page .sr-stat strong{font-size:21px;font-weight:600;margin-left:5px}
+.sr-page .issue strong,.sr-page .sr-red,.sr-page .sr-error{color:var(--td-error-color,#c03531)}
+.sr-page .sr-note,.sr-page .sr-error{margin:10px 0 15px;line-height:1.7}
+.sr-help{font-size:14px;line-height:1.8;white-space:normal;overflow-wrap:anywhere}
+.sr-help .t-tag{height:auto;max-width:100%;white-space:normal;line-height:1.8}
+.sr-help p{margin-bottom:12px}
+.sr-help .sr-grid{display:grid;grid-template-columns:135px 1fr;gap:7px;margin:16px 0}
+.sr-help dd{margin:0;font-weight:500}
+.sr-help .sr-note{padding:12px;background:var(--td-bg-color-secondarycontainer,#f3f6fa);border-radius:4px}
+.sr-scroll{display:none}
+@media(max-width:1200px){.sr-page .sr-scroll{display:block;margin-bottom:8px}}
+</style>
+<script src="/plugins/addon/six_reconcile/template/admin/js/compare.js?v=1.0.2"></script>
+<script src="/plugins/addon/six_reconcile/template/admin/js/report.js?v=1.0.2"></script>
