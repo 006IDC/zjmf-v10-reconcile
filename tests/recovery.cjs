@@ -5,7 +5,7 @@ let vue,chosen=[],mode='first';
 const Axios={get:async(endpoint,{params})=>{
   assert.equal(endpoint,'/six_reconcile/report');chosen.push(params);
   if(mode==='first')throw {data:{status:400,msg:'超过 5000 条，请缩短日期范围，未输出部分结果'}};
-  if(mode==='denied')throw {data:{status:403,msg:'权限不足'}};
+  if([401,403,404].includes(mode))throw {data:{status:mode,msg:'权限不足'}};
   if(mode==='network')throw Error('Network Error');
   return {data:{status:200,data:config}};
 }};
@@ -18,7 +18,7 @@ win.onload();
  mode='good';vue.start=config.start;vue.end=config.end;
  await vue.load();assert.equal(chosen[1].start,config.start);assert.equal(chosen[1].end,config.end);
  assert.equal(vue.ready,true);assert.equal(vue.rows.length,0);
- mode='denied';await vue.load();assert.equal(vue.ready,false);assert.equal(vue.error,'权限不足');
+ for (mode of [401,403,404]) {await vue.load();assert.equal(vue.ready,false);assert.equal(vue.error,'权限不足'); }
  mode='network';await vue.load();assert.equal(vue.ready,false);assert.equal(vue.busy,false);
  mode='good';await vue.load();assert.equal(vue.ready,true);assert.equal(vue.error,'');
  console.log('PASS initial size limit recovery, range, denied, network error and retry');
