@@ -34,5 +34,6 @@ jobs:
         run: python3 -B .github/v10.py
       - name: Run offline project tests
         run: |
+          php tests/admin.php
           node tests/reconcile.cjs
           node tests/recovery.cjs
