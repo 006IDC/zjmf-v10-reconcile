@@ -2,15 +2,15 @@
 
 按订单核对上游采购、续费和退款，导入 CSV 后可按供应商筛选差额与待核记录。
 
-适用版本 **V10 10.7.5** · 应用版本 **1.0.2** · 应用标识 `SixReconcile` · [MIT 许可](LICENSE)
+适用版本 **V10 10.7.5** · 应用版本 **1.0.3** · 应用标识 `SixReconcile` · [MIT 许可](LICENSE)
 
-[智简魔方应用市场 #2854](https://my.idcsmart.com/shop/shop_detail.html?id=2854) · [下载首装包 1.0.2](https://github.com/006IDC/zjmf-v10-reconcile/releases/download/v1.0.2/six_reconcile-1.0.2.zip) · [SHA-256 校验](https://github.com/006IDC/zjmf-v10-reconcile/releases/download/v1.0.2/SHA256SUMS.txt) · [提交问题](https://github.com/006IDC/zjmf-v10-reconcile/issues)
+[智简魔方应用市场 #2854](https://my.idcsmart.com/shop/shop_detail.html?id=2854) · [下载首装包 1.0.3](https://github.com/006IDC/zjmf-v10-reconcile/releases/download/v1.0.3/six_reconcile-1.0.3.zip) · [SHA-256 校验](https://github.com/006IDC/zjmf-v10-reconcile/releases/download/v1.0.3/SHA256SUMS.txt) · [提交问题](https://github.com/006IDC/zjmf-v10-reconcile/issues)
 
 首次安装可从应用市场获取，也可按下文手动安装 GitHub 首装包。两种方式任选一种。GitHub 自动生成的 Source code 压缩包仅供查阅源码。
 
 ## 版本与适用范围
 
-智简魔方业务系统 V10 10.7.5 独立后台插件，版本 1.0.2。使用宿主 Vue、TDesign、PHP 和原生数据模型，无附加服务、密钥或定时任务。只读，账单只在浏览器内存中匹配，刷新页面即清除。
+智简魔方业务系统 V10 10.7.5 独立后台插件，版本 1.0.3。使用宿主 Vue、TDesign、PHP 和原生数据模型，无附加服务、密钥或定时任务。只读，账单只在浏览器内存中匹配，刷新页面即清除。
 
 GitHub 手动包仅供首次安装。安装前请备份站点文件和数据库。若已有同名插件目录，请先核实版本并避免直接覆盖。
 
